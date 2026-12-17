@@ -7,5 +7,8 @@ export async function POST(request: Request) {
   }
 
   await destroyAdminSession();
-  return Response.json({ authenticated: false });
+  return Response.json(
+    { authenticated: false },
+    { headers: { "Cache-Control": "no-store" } },
+  );
 }

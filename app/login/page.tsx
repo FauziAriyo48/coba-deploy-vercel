@@ -2,6 +2,8 @@
 
 import { type FormEvent, useState } from "react";
 import { useRouter } from "next/navigation";
+import { signInWithEmailAndPassword, signOut } from "firebase/auth";
+import { getFirebaseClientAuth } from "@/lib/firebase-client";
 
 function getApiError(value: unknown, fallback: string): string {
   if (
@@ -17,7 +19,7 @@ function getApiError(value: unknown, fallback: string): string {
 
 export default function LoginPage() {
   const router = useRouter();
-  const [username, setUsername] = useState("");
+  const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [errorMessage, setErrorMessage] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -27,13 +29,22 @@ export default function LoginPage() {
     setErrorMessage("");
     setIsSubmitting(true);
 
+    let auth: ReturnType<typeof getFirebaseClientAuth> | undefined;
     try {
+      auth = getFirebaseClientAuth();
+      const credential = await signInWithEmailAndPassword(
+        auth,
+        email.trim(),
+        password,
+      );
+      const idToken = await credential.user.getIdToken();
       const response = await fetch("/api/auth/login", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ username, password }),
+        body: JSON.stringify({ idToken }),
       });
       const result: unknown = await response.json();
+      await signOut(auth);
 
       if (!response.ok) {
         setErrorMessage(getApiError(result, "Login gagal."));
@@ -46,6 +57,13 @@ export default function LoginPage() {
         error instanceof Error ? error.message : "Login gagal. Coba lagi.",
       );
     } finally {
+      if (auth?.currentUser) {
+        try {
+          await signOut(auth);
+        } catch (error) {
+          console.error("Could not clear Firebase client session", error);
+        }
+      }
       setIsSubmitting(false);
     }
   }
@@ -70,19 +88,20 @@ export default function LoginPage() {
           <div>
             <label
               className="mb-1.5 block text-sm font-medium text-slate-700"
-              htmlFor="username"
+              htmlFor="email"
             >
-              Username
+              Email
             </label>
             <input
-              id="username"
-              name="username"
-              autoComplete="username"
+              id="email"
+              name="email"
+              type="email"
+              autoComplete="email"
               autoFocus
               required
-              maxLength={128}
-              value={username}
-              onChange={(event) => setUsername(event.currentTarget.value)}
+              maxLength={254}
+              value={email}
+              onChange={(event) => setEmail(event.currentTarget.value)}
               className="w-full rounded-lg border border-slate-300 px-3 py-2.5 text-sm outline-none transition focus:border-blue-500 focus:ring-3 focus:ring-blue-100"
             />
           </div>
@@ -100,7 +119,7 @@ export default function LoginPage() {
               type="password"
               autoComplete="current-password"
               required
-              maxLength={72}
+              maxLength={4096}
               value={password}
               onChange={(event) => setPassword(event.currentTarget.value)}
               className="w-full rounded-lg border border-slate-300 px-3 py-2.5 text-sm outline-none transition focus:border-blue-500 focus:ring-3 focus:ring-blue-100"

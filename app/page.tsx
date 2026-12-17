@@ -143,7 +143,7 @@ async function loadEntries(onUnauthorized?: () => void): Promise<{
     return {
       entries,
       message:
-        "Data MariaDB berhasil dimuat, tetapi data lama browser tidak dapat diperiksa.",
+        "Data Firestore berhasil dimuat, tetapi data lama browser tidak dapat diperiksa.",
     };
   }
 
@@ -197,7 +197,7 @@ async function loadEntries(onUnauthorized?: () => void): Promise<{
     return {
       entries,
       message:
-        "Data sudah tersimpan di MariaDB, tetapi salinan lama di browser tidak dapat dihapus.",
+        "Data sudah tersimpan di Firestore, tetapi salinan lama di browser tidak dapat dihapus.",
     };
   }
 
@@ -205,7 +205,7 @@ async function loadEntries(onUnauthorized?: () => void): Promise<{
     entries,
     message:
       normalizedLegacyEntries.length > 0
-        ? `${normalizedLegacyEntries.length} data lama berhasil dipindahkan ke MariaDB.`
+        ? `${normalizedLegacyEntries.length} data lama berhasil dipindahkan ke Firestore.`
         : "",
   };
 }
@@ -250,7 +250,7 @@ export default function Home() {
       } catch (error) {
         if (!active) return;
         setPageMessage(
-          getErrorMessage(error, "Gagal terhubung ke MariaDB."),
+          getErrorMessage(error, "Gagal terhubung ke Firestore."),
         );
         setDatabaseStatus("error");
       } finally {
@@ -326,8 +326,8 @@ export default function Home() {
       setDatabaseStatus("connected");
       setPageMessage(
         editingId
-          ? "Perubahan berhasil disimpan ke MariaDB."
-          : "Data berhasil disimpan ke MariaDB.",
+          ? "Perubahan berhasil disimpan ke Firestore."
+          : "Data berhasil disimpan ke Firestore.",
       );
       clearForm();
       setIsEntryFormOpen(false);
@@ -354,7 +354,7 @@ export default function Home() {
         currentEntries.filter((current) => current.id !== entry.id),
       );
       setDatabaseStatus("connected");
-      setPageMessage("Data berhasil dihapus dari MariaDB.");
+      setPageMessage("Data berhasil dihapus dari Firestore.");
       if (editingId === entry.id) clearForm();
     } catch (error) {
       const message = getErrorMessage(error, "Data gagal dihapus.");
@@ -517,7 +517,7 @@ export default function Home() {
                 </p>
               </div>
               <div className="rounded-lg border border-slate-200 bg-white p-5 shadow-sm">
-                <p className="text-sm text-slate-500">Status MariaDB</p>
+                <p className="text-sm text-slate-500">Status Firestore</p>
                 <p className="mt-2 flex items-center gap-2 font-medium text-slate-900">
                   <span
                     aria-hidden="true"

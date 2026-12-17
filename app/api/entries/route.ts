@@ -1,27 +1,25 @@
 import { randomUUID } from "node:crypto";
-import type { RowDataPacket } from "mysql2";
+import { FieldValue } from "firebase-admin/firestore";
 import { isSameOriginRequest, requireAdmin } from "@/lib/auth";
-import { getMariaDbPool } from "@/lib/mariadb";
+import { getFirebaseAdminFirestore } from "@/lib/firebase-admin";
+import { isAlreadyExistsError, serializeEntry } from "@/lib/entry-store";
 import { parseEntryPayload } from "@/lib/entry-validation";
-import type { Entry } from "@/types/entry";
-
-type EntryRow = RowDataPacket & Entry;
 
 export async function GET() {
   const unauthorized = await requireAdmin();
   if (unauthorized) return unauthorized;
 
   try {
-    const [rows] = await getMariaDbPool().execute<EntryRow[]>(
-      "SELECT id, name, email, notes FROM entries ORDER BY created_at DESC",
-    );
-    return Response.json(rows);
+    const snapshot = await getFirebaseAdminFirestore()
+      .collection("entries")
+      .orderBy("createdAt", "desc")
+      .get();
+    return Response.json(snapshot.docs.map(serializeEntry));
   } catch (error) {
     console.error("GET /api/entries failed", error);
     return Response.json(
       {
-        error:
-          "MariaDB belum siap. Periksa .env.local, jalankan database/schema.sql, dan pastikan layanan MariaDB aktif.",
+        error: "Firestore belum siap. Periksa konfigurasi Firebase dan database Firestore.",
       },
       { status: 503 },
     );
@@ -50,29 +48,30 @@ export async function POST(request: Request) {
   const id = payload.id ?? randomUUID();
 
   try {
-    const pool = getMariaDbPool();
-    await pool.execute(
-      `INSERT INTO entries (id, name, email, notes)
-       VALUES (?, ?, ?, ?)
-       ON DUPLICATE KEY UPDATE id = VALUES(id)`,
-      [id, payload.name, payload.email, payload.notes],
-    );
-    const [rows] = await pool.execute<EntryRow[]>(
-      "SELECT id, name, email, notes FROM entries WHERE id = ?",
-      [id],
-    );
+    const reference = getFirebaseAdminFirestore()
+      .collection("entries")
+      .doc(id);
+    try {
+      await reference.create({
+        name: payload.name,
+        email: payload.email,
+        notes: payload.notes,
+        createdAt: FieldValue.serverTimestamp(),
+      });
+    } catch (error) {
+      if (!isAlreadyExistsError(error)) throw error;
 
-    if (!rows[0]) {
-      throw new Error("Saved entry could not be read back from MariaDB.");
+      const existing = await reference.get();
+      if (!existing.exists) throw error;
+      return Response.json(serializeEntry(existing), { status: 201 });
     }
 
-    return Response.json(rows[0], { status: 201 });
+    return Response.json({ id, ...payload }, { status: 201 });
   } catch (error) {
     console.error("POST /api/entries failed", error);
     return Response.json(
       {
-        error:
-          "Data gagal disimpan. Periksa koneksi MariaDB dan pastikan tabel entries sudah dibuat.",
+        error: "Data gagal disimpan ke Firestore. Periksa konfigurasi Firebase.",
       },
       { status: 503 },
     );

@@ -1,5 +1,8 @@
-import { authenticateAdmin, isSameOriginRequest } from "@/lib/auth";
-import { createAdminSession } from "@/lib/session";
+import { isSameOriginRequest } from "@/lib/auth";
+import {
+  createAdminSession,
+  isInvalidFirebaseIdToken,
+} from "@/lib/session";
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null;
@@ -19,38 +22,41 @@ export async function POST(request: Request) {
 
   if (
     !isRecord(body) ||
-    typeof body.username !== "string" ||
-    typeof body.password !== "string" ||
-    body.username.length > 128 ||
-    body.password.length > 72 ||
-    new TextEncoder().encode(body.password).byteLength > 72
+    typeof body.idToken !== "string" ||
+    body.idToken.length === 0 ||
+    body.idToken.length > 10_000
   ) {
     return Response.json(
-      { error: "Username atau password tidak valid." },
+      { error: "Token login tidak valid." },
       { status: 400 },
     );
   }
 
   try {
-    const user = await authenticateAdmin(body.username, body.password);
-    if (!user) {
+    const isAdmin = await createAdminSession(body.idToken);
+    if (!isAdmin) {
       return Response.json(
-        { error: "Username atau password salah." },
-        { status: 401, headers: { "Cache-Control": "no-store" } },
+        { error: "Akun ini tidak memiliki akses administrator." },
+        { status: 403, headers: { "Cache-Control": "no-store" } },
       );
     }
 
-    await createAdminSession(user.id, user.sessionVersion);
     return Response.json(
       { authenticated: true },
       { headers: { "Cache-Control": "no-store" } },
     );
   } catch (error) {
+    if (isInvalidFirebaseIdToken(error)) {
+      return Response.json(
+        { error: "Token login tidak valid atau sudah kedaluwarsa." },
+        { status: 401, headers: { "Cache-Control": "no-store" } },
+      );
+    }
+
     console.error("POST /api/auth/login failed", error);
     return Response.json(
       {
-        error:
-          "Login belum siap. Periksa tabel users, koneksi database, dan AUTH_SECRET.",
+        error: "Login belum siap. Periksa konfigurasi Firebase Authentication.",
       },
       { status: 503, headers: { "Cache-Control": "no-store" } },
     );

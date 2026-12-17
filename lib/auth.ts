@@ -1,78 +1,24 @@
 import "server-only";
 
-import { compare } from "bcryptjs";
-import type { RowDataPacket } from "mysql2";
 import { cookies } from "next/headers";
-import { getMariaDbPool } from "@/lib/mariadb";
+import { ADMIN_SESSION_COOKIE } from "@/lib/session-constants";
 import {
-  ADMIN_SESSION_COOKIE,
   destroyAdminSession,
   verifyAdminSession,
 } from "@/lib/session";
-
-type AdminUserRow = RowDataPacket & {
-  id: number;
-  username: string;
-  passwordHash: string;
-  role: string;
-  isActive: number;
-  sessionVersion: number;
-};
-
-export type AdminUser = {
-  id: number;
-  username: string;
-  sessionVersion: number;
-};
-
-export async function authenticateAdmin(
-  username: string,
-  password: string,
-): Promise<AdminUser | null> {
-  if (new TextEncoder().encode(password).byteLength > 72) return null;
-
-  const [rows] = await getMariaDbPool().execute<AdminUserRow[]>(
-    `SELECT id, username, password_hash AS passwordHash, role,
-            is_active AS isActive, session_version AS sessionVersion
-     FROM users
-     WHERE username = ?
-     LIMIT 1`,
-    [username.trim()],
-  );
-  const user = rows[0];
-
-  if (!user || user.role !== "admin" || user.isActive !== 1) return null;
-  if (!(await compare(password, user.passwordHash))) return null;
-
-  return {
-    id: user.id,
-    username: user.username,
-    sessionVersion: user.sessionVersion,
-  };
-}
 
 export async function requireAdmin(): Promise<Response | null> {
   try {
     const token = (await cookies()).get(ADMIN_SESSION_COOKIE)?.value;
     const session = await verifyAdminSession(token);
 
-    if (session) {
-      const [rows] = await getMariaDbPool().execute<RowDataPacket[]>(
-        `SELECT id
-         FROM users
-         WHERE id = ? AND role = 'admin' AND is_active = 1
-           AND session_version = ?
-         LIMIT 1`,
-        [session.userId, session.sessionVersion],
-      );
-      if (rows[0]) return null;
-    }
+    if (session) return null;
 
     await destroyAdminSession();
   } catch (error) {
     console.error("Admin session verification failed", error);
     return Response.json(
-      { error: "Gagal memverifikasi sesi admin. Periksa database dan konfigurasi server." },
+      { error: "Gagal memverifikasi sesi admin. Periksa konfigurasi Firebase." },
       { status: 503, headers: { "Cache-Control": "no-store" } },
     );
   }

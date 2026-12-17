@@ -1,26 +1,11 @@
 import { NextResponse, type NextRequest } from "next/server";
-import {
-  ADMIN_SESSION_COOKIE,
-  verifyAdminSession,
-} from "@/lib/session";
+import { ADMIN_SESSION_COOKIE } from "@/lib/session-constants";
 
-export async function proxy(request: NextRequest) {
+export function proxy(request: NextRequest) {
   const isLoginPage = request.nextUrl.pathname === "/login";
-  let isAuthenticated = false;
-
-  try {
-    isAuthenticated = Boolean(
-      await verifyAdminSession(
-        request.cookies.get(ADMIN_SESSION_COOKIE)?.value,
-      ),
-    );
-  } catch (error) {
-    console.error("Proxy session verification failed", error);
-    if (!isLoginPage) {
-      return NextResponse.redirect(new URL("/login", request.url));
-    }
-    return NextResponse.next();
-  }
+  const isAuthenticated = Boolean(
+    request.cookies.get(ADMIN_SESSION_COOKIE)?.value,
+  );
 
   if (isLoginPage) {
     return isAuthenticated

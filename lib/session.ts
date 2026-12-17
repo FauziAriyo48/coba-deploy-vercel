@@ -1,48 +1,51 @@
 import "server-only";
 
+import { getFirebaseAdminAuth } from "@/lib/firebase-admin";
+import { ADMIN_SESSION_COOKIE } from "@/lib/session-constants";
 import { cookies } from "next/headers";
-import { jwtVerify, SignJWT } from "jose";
 
-export const ADMIN_SESSION_COOKIE = "data_kita_admin_session";
-export const ADMIN_SESSION_MAX_AGE_SECONDS = 60 * 60 * 8;
+export const ADMIN_SESSION_MAX_AGE_MS = 60 * 60 * 8 * 1000;
 
-export type AdminSession = {
-  userId: number;
-  sessionVersion: number;
-};
-
-function getAuthSecret(): Uint8Array {
-  const secret = process.env.AUTH_SECRET;
-  const encodedSecret = new TextEncoder().encode(secret ?? "");
-
-  if (encodedSecret.byteLength < 32) {
-    throw new Error("AUTH_SECRET must contain at least 32 bytes.");
-  }
-
-  return encodedSecret;
+function hasErrorCode(error: unknown, codes: string[]): boolean {
+  return (
+    typeof error === "object" &&
+    error !== null &&
+    "code" in error &&
+    typeof error.code === "string" &&
+    codes.includes(error.code)
+  );
 }
 
-export async function createAdminSession(
-  userId: number,
-  sessionVersion: number,
-): Promise<void> {
-  const token = await new SignJWT({ role: "admin", sessionVersion })
-    .setProtectedHeader({ alg: "HS256" })
-    .setIssuer("data-kita-admin")
-    .setAudience("data-kita-admin")
-    .setSubject(String(userId))
-    .setIssuedAt()
-    .setExpirationTime("8h")
-    .sign(getAuthSecret());
+export function isInvalidFirebaseIdToken(error: unknown): boolean {
+  return hasErrorCode(error, [
+    "auth/argument-error",
+    "auth/invalid-id-token",
+    "auth/id-token-expired",
+    "auth/id-token-revoked",
+    "auth/user-disabled",
+    "auth/user-not-found",
+  ]);
+}
+
+export async function createAdminSession(idToken: string): Promise<boolean> {
+  const auth = getFirebaseAdminAuth();
+  const decodedToken = await auth.verifyIdToken(idToken, true);
+  if (decodedToken.admin !== true) return false;
+
+  const sessionCookie = await auth.createSessionCookie(idToken, {
+    expiresIn: ADMIN_SESSION_MAX_AGE_MS,
+  });
 
   const cookieStore = await cookies();
-  cookieStore.set(ADMIN_SESSION_COOKIE, token, {
+  cookieStore.set(ADMIN_SESSION_COOKIE, sessionCookie, {
     httpOnly: true,
     secure: process.env.NODE_ENV === "production",
     sameSite: "strict",
     path: "/",
-    maxAge: ADMIN_SESSION_MAX_AGE_SECONDS,
+    maxAge: ADMIN_SESSION_MAX_AGE_MS / 1000,
   });
+
+  return true;
 }
 
 export async function destroyAdminSession(): Promise<void> {
@@ -58,31 +61,29 @@ export async function destroyAdminSession(): Promise<void> {
 
 export async function verifyAdminSession(
   token: string | undefined,
-): Promise<AdminSession | null> {
-  if (!token) return null;
+): Promise<boolean> {
+  if (!token) return false;
 
-  const secret = getAuthSecret();
   try {
-    const { payload } = await jwtVerify(token, secret, {
-      algorithms: ["HS256"],
-      issuer: "data-kita-admin",
-      audience: "data-kita-admin",
-    });
-    const userId = Number(payload.sub);
-    const sessionVersion = Number(payload.sessionVersion);
-
+    const decodedToken = await getFirebaseAdminAuth().verifySessionCookie(
+      token,
+      true,
+    );
+    return decodedToken.admin === true;
+  } catch (error) {
     if (
-      payload.role !== "admin" ||
-      !Number.isSafeInteger(userId) ||
-      userId < 1 ||
-      !Number.isSafeInteger(sessionVersion) ||
-      sessionVersion < 1
+      hasErrorCode(error, [
+        "auth/argument-error",
+        "auth/invalid-session-cookie",
+        "auth/session-cookie-expired",
+        "auth/session-cookie-revoked",
+        "auth/user-disabled",
+        "auth/user-not-found",
+      ])
     ) {
-      return null;
+      return false;
     }
 
-    return { userId, sessionVersion };
-  } catch {
-    return null;
+    throw error;
   }
 }

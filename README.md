@@ -1,49 +1,56 @@
 # Data Kita Admin
 
-Panel admin untuk mencari, menambahkan, mengubah, dan menghapus data nama, email, serta catatan. Data disimpan di MariaDB melalui API aplikasi yang memerlukan sesi administrator.
+Panel admin untuk mencari, menambahkan, mengubah, dan menghapus data nama, email, serta catatan. Data disimpan di Cloud Firestore melalui API server. Login menggunakan Firebase Authentication dengan cookie sesi HTTP-only.
 
-## Menjalankan aplikasi
+## Menyiapkan Firebase
+
+1. Buat project di Firebase Console.
+2. Pada Authentication, aktifkan provider **Email/Password** dan buat akun admin dengan email serta password yang kuat.
+3. Buat database Cloud Firestore dan terapkan aturan dari `firestore.rules`.
+4. Di pengaturan project, daftarkan aplikasi web dan salin konfigurasi Firebase ke `.env.local` berdasarkan `.env.example`.
+5. Buat service account untuk Firebase Admin SDK. Simpan `FIREBASE_PROJECT_ID`, `FIREBASE_CLIENT_EMAIL`, dan `FIREBASE_PRIVATE_KEY` di `.env.local`; jangan commit atau bagikan private key.
+6. Isi `FIREBASE_ADMIN_EMAIL` dengan email akun admin yang dibuat, lalu jalankan `npm run firebase:grant-admin` untuk memberikan custom claim `admin`.
+7. Setelah claim diberikan, login ulang agar token Firebase memuat hak admin.
+
+Firebase Admin SDK mengakses Firestore dari server dan melewati Firestore Security Rules. Aplikasi tidak membaca/menulis Firestore langsung dari browser; aturan di `firestore.rules` menolak akses klien langsung.
+
+## Menjalankan lokal
 
 1. Pasang dependensi dengan `npm install`.
-2. Jalankan `database/schema.sql` pada MariaDB.
-3. Salin `.env.example` menjadi `.env.local`, lalu ganti semua nilai contoh database. Jangan commit `.env.local`.
-4. Isi `BOOTSTRAP_ADMIN_USERNAME` dan `BOOTSTRAP_ADMIN_PASSWORD` untuk akun awal. Password harus minimal 12 karakter dan maksimal 72 byte UTF-8.
-5. Isi `AUTH_SECRET` dengan rahasia acak minimal 32 byte. Contoh pembuatannya: `openssl rand -base64 32`.
-6. Jalankan `npm run db:create-admin` untuk menyimpan akun ke tabel `users`. Setelah berhasil, hapus `BOOTSTRAP_ADMIN_USERNAME` dan `BOOTSTRAP_ADMIN_PASSWORD` dari `.env.local`.
-7. Jalankan server dengan `npm run dev`, kemudian buka `http://localhost:3000`.
+2. Salin `.env.example` menjadi `.env.local` dan isi konfigurasi Firebase. Jangan commit `.env.local`.
+3. Jalankan `npm run dev`, kemudian buka `http://localhost:3000`.
 
-Untuk menambahkan data uji, jalankan `database/seed.sql` secara manual pada database `pendataan_umum`.
+Variabel `NEXT_PUBLIC_FIREBASE_*` adalah konfigurasi aplikasi web Firebase dan memang digunakan di browser. `FIREBASE_PRIVATE_KEY` adalah rahasia server dan tidak boleh diberi prefix `NEXT_PUBLIC_`.
 
-Jika database sudah dibuat dengan kolom `contact`, jalankan `database/migrate-contact-to-email.sql` satu kali untuk mengganti nama kolom tanpa menghapus datanya. Periksa dan perbarui nilai lama yang bukan alamat email.
+## Memindahkan data MariaDB lama
 
-## Alur login
+Jika sudah memiliki data di MariaDB, isi variabel `MARIADB_*` sementara di `.env.local` dan pastikan akun Firebase Admin dapat menulis ke Firestore. Jalankan `npm run db:migrate-to-firebase` dari komputer yang dapat mengakses MariaDB lama. Skrip mempertahankan ID dan waktu pembuatan data, melewati ID yang sudah ada di Firestore, dan aman dijalankan ulang. Pastikan koneksi serta backup database lama tersedia sebelum migrasi.
 
-1. Pengunjung yang membuka panel tanpa sesi diarahkan ke `/login`.
-2. Username digunakan untuk mencari akun aktif di tabel `users`; bcrypt memverifikasi password terhadap hash yang tersimpan.
-3. Jika cocok, server membuat token sesi bertanda tangan yang berlaku 8 jam dan mengirimkannya melalui cookie `HttpOnly`, `SameSite=Strict`, serta `Secure` saat production.
-4. Proxy melindungi halaman panel. Setiap endpoint data memeriksa sesi dan status akun di database; request yang mengubah data juga harus berasal dari origin yang sama.
-5. Tombol **Keluar** menghapus cookie sesi. Sesi yang kedaluwarsa memerlukan login ulang.
+Akun admin dari tabel MariaDB tidak dipindahkan. Buat akun baru di Firebase Authentication, lalu jalankan `npm run firebase:grant-admin`.
 
-Akun awal dibuat melalui `npm run db:create-admin`; menjalankannya lagi untuk username yang sama akan mengganti password dan membatalkan sesi aktif akun itu. Tidak ada pendaftaran publik. Password bootstrap hanya dipakai saat menjalankan perintah itu dan disimpan di database sebagai hash. Sebelum hosting publik, gunakan HTTPS dan aktifkan rate limit pada platform atau reverse proxy untuk endpoint login.
+## Deployment Vercel
+
+Tambahkan variabel berikut di **Vercel → Project → Settings → Environment Variables** untuk environment yang digunakan:
+
+- `NEXT_PUBLIC_FIREBASE_API_KEY`
+- `NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN`
+- `NEXT_PUBLIC_FIREBASE_PROJECT_ID`
+- `NEXT_PUBLIC_FIREBASE_APP_ID`
+- `FIREBASE_PROJECT_ID`
+- `FIREBASE_CLIENT_EMAIL`
+- `FIREBASE_PRIVATE_KEY`
+
+Gunakan runtime Node.js 22 atau lebih baru. Pastikan domain Vercel ditambahkan ke daftar **Authorized domains** Firebase Authentication, lalu deploy ulang setelah mengubah environment variables. Jangan menaruh service-account private key di variabel `NEXT_PUBLIC_*`.
+
+## Alur keamanan
+
+- Firebase Authentication mengautentikasi email dan password.
+- Server memverifikasi Firebase ID token, memastikan custom claim `admin`, lalu membuat cookie sesi HTTP-only selama 8 jam.
+- API memvalidasi cookie sesi dan hak admin sebelum membaca atau mengubah Firestore.
+- Proxy hanya melakukan pemeriksaan cookie optimistis untuk redirect; otorisasi sebenarnya dilakukan di API.
+- Logout menghapus cookie sesi. Session cookie yang kedaluwarsa atau dicabut memerlukan login ulang.
 
 ## Pemeriksaan
 
 - `npm run lint`
 - `npm run build`
-
-## Deployment Cloudflare
-
-Proyek ini sudah dikonfigurasi untuk OpenNext Cloudflare Workers.
-
-1. Jalankan `npm run preview` untuk membangun dan mencoba aplikasi dengan runtime Cloudflare lokal.
-2. Jalankan `npm run deploy` untuk upload ke Cloudflare Workers.
-3. Tambahkan variabel berikut sebagai Worker secrets pada dashboard Cloudflare atau melalui `npx wrangler secret put <NAMA>`:
-
-   - `MARIADB_HOST`
-   - `MARIADB_PORT`
-   - `MARIADB_USER`
-   - `MARIADB_PASSWORD`
-   - `MARIADB_DATABASE`
-   - `AUTH_SECRET`
-
-Untuk `MARIADB_HOST`, gunakan konfigurasi koneksi yang dapat dijangkau Worker. MariaDB publik yang hanya dapat diakses dari localhost atau LAN tidak dapat digunakan langsung; gunakan koneksi yang aman melalui jaringan/platform penyedia database atau Cloudflare Hyperdrive lalu sesuaikan binding aplikasi.
