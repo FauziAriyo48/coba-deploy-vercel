@@ -7,7 +7,8 @@
     "dev": "next dev",
     "start": "next start",
     "lint": "eslint",
-    "firebase:grant-admin": "node --env-file=.env.local scripts/grant-firebase-admin.mjs"
+    "firebase:grant-admin": "node --env-file=.env.local scripts/grant-firebase-admin.mjs",
+    "firebase:seed-grades": "node --env-file=.env.local scripts/seed-grades.mjs"
   },
   "dependencies": {
     "firebase": "^13.5.1",

@@ -2,12 +2,17 @@
 
 import { type FormEvent, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
+import { AdminShell } from "@/components/admin-shell";
+import {
+  getApiError,
+  getErrorMessage,
+  handleUnauthorized,
+  readJsonSafely,
+  UnauthorizedError,
+} from "@/lib/api-client";
 import type { Entry } from "@/types/entry";
 
 const LEGACY_STORAGE_KEY = "pendataan-umum-v1";
-const navigationItems = [
-  { href: "#overview", label: "Dashboard", icon: "▤" },
-];
 
 function isEntry(value: unknown): value is Entry {
   if (typeof value !== "object" || value === null) return false;
@@ -50,46 +55,6 @@ function normalizeLegacyEntries(value: unknown): Entry[] | null {
   }
 
   return entries;
-}
-
-function getApiError(value: unknown, fallback: string) {
-  if (
-    typeof value === "object" &&
-    value !== null &&
-    "error" in value &&
-    typeof value.error === "string"
-  ) {
-    return value.error;
-  }
-  return fallback;
-}
-
-function getErrorMessage(error: unknown, fallback: string) {
-  return error instanceof Error ? error.message : fallback;
-}
-
-class UnauthorizedError extends Error {
-  constructor() {
-    super("Sesi admin tidak valid. Silakan login kembali.");
-  }
-}
-
-async function readJsonSafely(response: Response): Promise<unknown> {
-  try {
-    return await response.json();
-  } catch {
-    return null;
-  }
-}
-
-function handleUnauthorized(
-  response: Response,
-  onUnauthorized?: () => void,
-) {
-  if (response.status === 401) {
-    onUnauthorized?.();
-    throw new UnauthorizedError();
-  }
 }
 
 async function fetchEntries(onUnauthorized?: () => void): Promise<Entry[]> {
@@ -239,8 +204,6 @@ export default function Home() {
     "loading" | "connected" | "error"
   >("loading");
   const [pageMessage, setPageMessage] = useState("");
-  const [logoutError, setLogoutError] = useState("");
-  const [isLoggingOut, setIsLoggingOut] = useState(false);
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [notes, setNotes] = useState("");
@@ -385,115 +348,14 @@ export default function Home() {
     }
   }
 
-  async function handleLogout() {
-    setLogoutError("");
-    setIsLoggingOut(true);
-    try {
-      const response = await fetch("/api/auth/logout", { method: "POST" });
-      if (!response.ok) {
-        const result = await readJsonSafely(response);
-        throw new Error(getApiError(result, "Gagal keluar dari akun."));
-      }
-      router.replace("/login");
-    } catch (error) {
-      setLogoutError(getErrorMessage(error, "Gagal keluar dari akun."));
-    } finally {
-      setIsLoggingOut(false);
-    }
-  }
-
   return (
-    <main className="min-h-screen bg-slate-100 text-slate-800">
-      <div className="flex min-h-screen">
-        <aside className="sticky top-0 hidden h-screen w-64 shrink-0 flex-col border-r border-slate-200 bg-white lg:flex">
-          <div className="flex h-16 items-center gap-3 border-b border-slate-200 px-6">
-            <span className="flex size-9 items-center justify-center rounded-lg bg-blue-600 text-sm font-bold text-white">
-              PA
-            </span>
-            <span className="font-semibold text-slate-900">Panel Admin</span>
-          </div>
-          <nav aria-label="Navigasi utama" className="space-y-1 px-3 py-5">
-            {navigationItems.map((item) => (
-              <a
-                key={item.href}
-                href={item.href}
-                className="flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm text-slate-600 transition hover:bg-slate-100 hover:text-slate-900"
-              >
-                <span aria-hidden="true" className="w-5 text-center">
-                  {item.icon}
-                </span>
-                {item.label}
-              </a>
-            ))}
-            <button
-              type="button"
-              onClick={() => openEntryForm()}
-              className="mt-3 flex w-full items-center gap-3 rounded-lg bg-blue-600 px-3 py-2.5 text-left text-sm font-medium text-white transition hover:bg-blue-700 focus-visible:outline-4 focus-visible:outline-offset-2 focus-visible:outline-blue-300"
-            >
-              <span aria-hidden="true" className="w-5 text-center">
-                ＋
-              </span>
-              Tambah data
-            </button>
-          </nav>
-          <div className="mt-auto border-t border-slate-200 p-5">
-            <p className="text-xs font-medium text-slate-500">
-              Administrator
-            </p>
-          </div>
-        </aside>
-
-        <div className="min-w-0 flex-1">
-          <header className="flex h-16 items-center justify-between border-b border-slate-200 bg-white px-4 sm:px-8">
-            <div className="flex items-center gap-2 lg:hidden">
-              <span className="flex size-8 items-center justify-center rounded-md bg-blue-600 text-xs font-bold text-white">
-                PA
-              </span>
-              <span className="text-sm font-semibold text-slate-900">
-                Panel Admin
-              </span>
-            </div>
-            <div className="hidden text-sm text-slate-500 lg:block">
-              Panel admin / <span className="text-slate-800">Data</span>
-            </div>
-            <div className="flex items-center gap-3 text-sm text-slate-600">
-              <span className="hidden sm:block">Administrator</span>
-              <span className="flex size-9 items-center justify-center rounded-full bg-slate-200 text-xs font-semibold text-slate-700">
-                AD
-              </span>
-              <button
-                type="button"
-                onClick={handleLogout}
-                disabled={isLoggingOut}
-                className="rounded-lg border border-slate-300 px-3 py-2 text-sm font-medium text-slate-700 transition hover:bg-slate-50 disabled:cursor-wait disabled:opacity-60"
-              >
-                {isLoggingOut ? "Keluar..." : "Keluar"}
-              </button>
-            </div>
-          </header>
-          {logoutError && (
-            <p role="alert" className="border-b border-red-200 bg-red-50 px-4 py-2 text-sm text-red-800 sm:px-8">
-              {logoutError}
-            </p>
-          )}
-
-          <nav
-            aria-label="Navigasi halaman"
-            className="flex gap-2 overflow-x-auto border-b border-slate-200 bg-white px-4 py-2 lg:hidden"
-          >
-            {navigationItems.map((item) => (
-              <a
-                key={item.href}
-                href={item.href}
-                className="shrink-0 rounded-md px-3 py-2 text-xs font-medium text-slate-600 hover:bg-slate-100"
-              >
-                {item.label}
-              </a>
-            ))}
-          </nav>
-
-          <div className="mx-auto max-w-7xl space-y-6 p-4 sm:p-8">
-            <section id="overview">
+    <AdminShell
+      breadcrumbLabel="Data"
+      primaryActionLabel="Tambah data"
+      onPrimaryAction={() => openEntryForm()}
+    >
+      <div className="mx-auto max-w-7xl space-y-6 p-4 sm:p-8">
+        <section id="overview">
               <div className="flex flex-wrap items-end justify-between gap-4">
                 <div>
                   <p className="text-sm text-slate-500">Panel admin</p>
@@ -664,8 +526,6 @@ export default function Home() {
               </section>
             </div>
           </div>
-        </div>
-      </div>
 
       <dialog
         ref={entryFormDialogRef}
@@ -800,6 +660,6 @@ export default function Home() {
           </div>
         </form>
       </dialog>
-    </main>
+    </AdminShell>
   );
 }

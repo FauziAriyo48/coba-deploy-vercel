@@ -3,19 +3,8 @@
 import { type FormEvent, useState } from "react";
 import { useRouter } from "next/navigation";
 import { signInWithEmailAndPassword, signOut } from "firebase/auth";
+import { getApiError, readJsonSafely } from "@/lib/api-client";
 import { getFirebaseClientAuth } from "@/lib/firebase-client";
-
-function getApiError(value: unknown, fallback: string): string {
-  if (
-    typeof value === "object" &&
-    value !== null &&
-    "error" in value &&
-    typeof value.error === "string"
-  ) {
-    return value.error;
-  }
-  return fallback;
-}
 
 export default function LoginPage() {
   const router = useRouter();
@@ -43,12 +32,7 @@ export default function LoginPage() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ idToken }),
       });
-      let result: unknown = null;
-      try {
-        result = await response.json();
-      } catch {
-        result = null;
-      }
+      const result = await readJsonSafely(response);
       await signOut(auth);
 
       if (!response.ok) {
