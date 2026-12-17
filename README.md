@@ -22,12 +22,6 @@ Firebase Admin SDK mengakses Firestore dari server dan melewati Firestore Securi
 
 Variabel `NEXT_PUBLIC_FIREBASE_*` adalah konfigurasi aplikasi web Firebase dan memang digunakan di browser. `FIREBASE_PRIVATE_KEY` adalah rahasia server dan tidak boleh diberi prefix `NEXT_PUBLIC_`.
 
-## Memindahkan data MariaDB lama
-
-Jika sudah memiliki data di MariaDB, isi variabel `MARIADB_*` sementara di `.env.local` dan pastikan akun Firebase Admin dapat menulis ke Firestore. Jalankan `npm run db:migrate-to-firebase` dari komputer yang dapat mengakses MariaDB lama. Skrip mempertahankan ID dan waktu pembuatan data, melewati ID yang sudah ada di Firestore, dan aman dijalankan ulang. Pastikan koneksi serta backup database lama tersedia sebelum migrasi.
-
-Akun admin dari tabel MariaDB tidak dipindahkan. Buat akun baru di Firebase Authentication, lalu jalankan `npm run firebase:grant-admin`.
-
 ## Deployment Vercel
 
 Tambahkan variabel berikut di **Vercel → Project → Settings → Environment Variables** untuk environment yang digunakan:

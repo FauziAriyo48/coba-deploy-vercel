@@ -68,17 +68,34 @@ function getErrorMessage(error: unknown, fallback: string) {
   return error instanceof Error ? error.message : fallback;
 }
 
-function redirectToLoginIfUnauthorized(
+class UnauthorizedError extends Error {
+  constructor() {
+    super("Sesi admin tidak valid. Silakan login kembali.");
+  }
+}
+
+async function readJsonSafely(response: Response): Promise<unknown> {
+  try {
+    return await response.json();
+  } catch {
+    return null;
+  }
+}
+
+function handleUnauthorized(
   response: Response,
   onUnauthorized?: () => void,
 ) {
-  if (response.status === 401) onUnauthorized?.();
+  if (response.status === 401) {
+    onUnauthorized?.();
+    throw new UnauthorizedError();
+  }
 }
 
 async function fetchEntries(onUnauthorized?: () => void): Promise<Entry[]> {
   const response = await fetch("/api/entries", { cache: "no-store" });
-  redirectToLoginIfUnauthorized(response, onUnauthorized);
-  const result: unknown = await response.json();
+  handleUnauthorized(response, onUnauthorized);
+  const result = await readJsonSafely(response);
 
   if (!response.ok) {
     throw new Error(getApiError(result, "Gagal memuat data."));
@@ -102,8 +119,8 @@ async function saveEntry(
       body: JSON.stringify(payload),
     },
   );
-  redirectToLoginIfUnauthorized(response, onUnauthorized);
-  const result: unknown = await response.json();
+  handleUnauthorized(response, onUnauthorized);
+  const result = await readJsonSafely(response);
 
   if (!response.ok) {
     throw new Error(getApiError(result, "Gagal menyimpan data."));
@@ -122,10 +139,10 @@ async function deleteEntry(
   const response = await fetch(`/api/entries/${encodeURIComponent(id)}`, {
     method: "DELETE",
   });
-  redirectToLoginIfUnauthorized(response, onUnauthorized);
+  handleUnauthorized(response, onUnauthorized);
 
   if (!response.ok) {
-    const result: unknown = await response.json();
+    const result = await readJsonSafely(response);
     throw new Error(getApiError(result, "Gagal menghapus data."));
   }
 }
@@ -183,6 +200,7 @@ async function loadEntries(onUnauthorized?: () => void): Promise<{
         ...entries.filter((current) => current.id !== importedEntry.id),
       ];
     } catch (error) {
+      if (error instanceof UnauthorizedError) throw error;
       return {
         entries,
         message: `Pemindahan data browser belum selesai: ${getErrorMessage(error, "terjadi kesalahan")}. Data lama tetap tersimpan di browser.`,
@@ -213,6 +231,7 @@ async function loadEntries(onUnauthorized?: () => void): Promise<{
 export default function Home() {
   const router = useRouter();
   const entryFormDialogRef = useRef<HTMLDialogElement>(null);
+  const nameInputRef = useRef<HTMLInputElement>(null);
   const [entries, setEntries] = useState<Entry[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [isSaving, setIsSaving] = useState(false);
@@ -248,7 +267,7 @@ export default function Home() {
         setPageMessage(result.message);
         setDatabaseStatus("connected");
       } catch (error) {
-        if (!active) return;
+        if (!active || error instanceof UnauthorizedError) return;
         setPageMessage(
           getErrorMessage(error, "Gagal terhubung ke Firestore."),
         );
@@ -270,6 +289,7 @@ export default function Home() {
 
     if (isEntryFormOpen && !dialog.open) {
       dialog.showModal();
+      nameInputRef.current?.focus();
     } else if (!isEntryFormOpen && dialog.open) {
       dialog.close();
     }
@@ -332,6 +352,7 @@ export default function Home() {
       clearForm();
       setIsEntryFormOpen(false);
     } catch (error) {
+      if (error instanceof UnauthorizedError) return;
       const message = getErrorMessage(error, "Data gagal disimpan.");
       setFormError(message);
       setPageMessage(message);
@@ -357,6 +378,7 @@ export default function Home() {
       setPageMessage("Data berhasil dihapus dari Firestore.");
       if (editingId === entry.id) clearForm();
     } catch (error) {
+      if (error instanceof UnauthorizedError) return;
       const message = getErrorMessage(error, "Data gagal dihapus.");
       setPageMessage(message);
       setDatabaseStatus("error");
@@ -369,7 +391,7 @@ export default function Home() {
     try {
       const response = await fetch("/api/auth/logout", { method: "POST" });
       if (!response.ok) {
-        const result: unknown = await response.json();
+        const result = await readJsonSafely(response);
         throw new Error(getApiError(result, "Gagal keluar dari akun."));
       }
       router.replace("/login");
@@ -649,7 +671,10 @@ export default function Home() {
         ref={entryFormDialogRef}
         aria-labelledby="entry-form-title"
         aria-describedby="entry-form-description"
-        onClose={() => setIsEntryFormOpen(false)}
+        onClose={() => {
+          setIsEntryFormOpen(false);
+          clearForm();
+        }}
         onClick={(event) => {
           if (event.target === event.currentTarget) {
             setIsEntryFormOpen(false);
@@ -695,6 +720,7 @@ export default function Home() {
                 Nama <span className="text-red-600">*</span>
               </label>
               <input
+                ref={nameInputRef}
                 id="name"
                 autoComplete="name"
                 autoFocus

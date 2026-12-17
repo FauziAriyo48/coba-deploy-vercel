@@ -1,7 +1,7 @@
 import { isSameOriginRequest, requireAdmin } from "@/lib/auth";
 import { getFirebaseAdminFirestore } from "@/lib/firebase-admin";
 import { isNotFoundError } from "@/lib/entry-store";
-import { parseEntryPayload } from "@/lib/entry-validation";
+import { isValidEntryId, parseEntryPayload } from "@/lib/entry-validation";
 
 type EntryRouteContext = { params: Promise<{ id: string }> };
 
@@ -10,6 +10,11 @@ export async function PUT(request: Request, context: EntryRouteContext) {
   if (unauthorized) return unauthorized;
   if (!isSameOriginRequest(request)) {
     return Response.json({ error: "Permintaan tidak diizinkan." }, { status: 403 });
+  }
+
+  const { id } = await context.params;
+  if (!isValidEntryId(id)) {
+    return Response.json({ error: "ID data tidak valid." }, { status: 400 });
   }
 
   let body: unknown;
@@ -23,8 +28,6 @@ export async function PUT(request: Request, context: EntryRouteContext) {
   if (!payload) {
     return Response.json({ error }, { status: 400 });
   }
-
-  const { id } = await context.params;
 
   try {
     const reference = getFirebaseAdminFirestore()
@@ -41,7 +44,12 @@ export async function PUT(request: Request, context: EntryRouteContext) {
       return Response.json({ error: "Data tidak ditemukan." }, { status: 404 });
     }
 
-    return Response.json({ id, ...payload });
+    return Response.json({
+      id,
+      name: payload.name,
+      email: payload.email,
+      notes: payload.notes,
+    });
   } catch (error) {
     console.error("PUT /api/entries/[id] failed", error);
     return Response.json(
@@ -64,6 +72,9 @@ export async function DELETE(
   }
 
   const { id } = await context.params;
+  if (!isValidEntryId(id)) {
+    return Response.json({ error: "ID data tidak valid." }, { status: 400 });
+  }
 
   try {
     const reference = getFirebaseAdminFirestore()

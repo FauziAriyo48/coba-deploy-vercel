@@ -66,7 +66,15 @@ export async function POST(request: Request) {
       return Response.json(serializeEntry(existing), { status: 201 });
     }
 
-    return Response.json({ id, ...payload }, { status: 201 });
+    return Response.json(
+      {
+        id,
+        name: payload.name,
+        email: payload.email,
+        notes: payload.notes,
+      },
+      { status: 201 },
+    );
   } catch (error) {
     console.error("POST /api/entries failed", error);
     return Response.json(

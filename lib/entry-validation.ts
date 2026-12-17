@@ -10,6 +10,13 @@ type ParseEntryResult = {
   error?: string;
 };
 
+export function isValidEntryId(id: string): boolean {
+  if (id.length === 0 || id.length > 128) return false;
+  if (id === "." || id === "..") return false;
+  if (id.includes("/") || id.includes("\\") || /\s/.test(id)) return false;
+  return true;
+}
+
 export function parseEntryPayload(value: unknown): ParseEntryResult {
   if (typeof value !== "object" || value === null || Array.isArray(value)) {
     return { payload: null, error: "Format data tidak valid." };
@@ -26,10 +33,7 @@ export function parseEntryPayload(value: unknown): ParseEntryResult {
         ? record.notes.trim()
         : null;
 
-  if (
-    id !== undefined &&
-    (typeof id !== "string" || id.length === 0 || id.length > 36)
-  ) {
+  if (id !== undefined && (typeof id !== "string" || !isValidEntryId(id))) {
     return { payload: null, error: "ID data tidak valid." };
   }
   if (!name || name.length > 100) {
