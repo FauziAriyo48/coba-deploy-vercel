@@ -12,8 +12,6 @@ import {
 } from "@/lib/api-client";
 import type { Entry } from "@/types/entry";
 
-const LEGACY_STORAGE_KEY = "pendataan-umum-v1";
-
 function isEntry(value: unknown): value is Entry {
   if (typeof value !== "object" || value === null) return false;
 
@@ -24,37 +22,6 @@ function isEntry(value: unknown): value is Entry {
     typeof entry.email === "string" &&
     typeof entry.notes === "string"
   );
-}
-
-function normalizeLegacyEntries(value: unknown): Entry[] | null {
-  if (!Array.isArray(value)) return null;
-
-  const entries: Entry[] = [];
-  for (const item of value) {
-    if (typeof item !== "object" || item === null || Array.isArray(item)) {
-      return null;
-    }
-
-    const record = item as Record<string, unknown>;
-    const email = typeof record.email === "string" ? record.email : record.contact;
-    if (
-      typeof record.id !== "string" ||
-      typeof record.name !== "string" ||
-      typeof email !== "string" ||
-      typeof record.notes !== "string"
-    ) {
-      return null;
-    }
-
-    entries.push({
-      id: record.id,
-      name: record.name,
-      email,
-      notes: record.notes,
-    });
-  }
-
-  return entries;
 }
 
 async function fetchEntries(onUnauthorized?: () => void): Promise<Entry[]> {
@@ -72,7 +39,7 @@ async function fetchEntries(onUnauthorized?: () => void): Promise<Entry[]> {
 }
 
 async function saveEntry(
-  payload: Omit<Entry, "id"> & { id?: string },
+  payload: Omit<Entry, "id">,
   id?: string,
   onUnauthorized?: () => void,
 ): Promise<Entry> {
@@ -112,87 +79,6 @@ async function deleteEntry(
   }
 }
 
-async function loadEntries(onUnauthorized?: () => void): Promise<{
-  entries: Entry[];
-  message: string;
-}> {
-  let entries = await fetchEntries(onUnauthorized);
-  let legacyStorage: string | null;
-
-  try {
-    legacyStorage = window.localStorage.getItem(LEGACY_STORAGE_KEY);
-  } catch {
-    return {
-      entries,
-      message:
-        "Data Firestore berhasil dimuat, tetapi data lama browser tidak dapat diperiksa.",
-    };
-  }
-
-  if (legacyStorage === null) {
-    return { entries, message: "" };
-  }
-
-  let legacyEntries: unknown;
-  try {
-    legacyEntries = JSON.parse(legacyStorage);
-  } catch {
-    return {
-      entries,
-      message:
-        "Data lama di browser tidak dapat dibaca. Data tersebut belum dihapus.",
-    };
-  }
-
-  const normalizedLegacyEntries = normalizeLegacyEntries(legacyEntries);
-  if (!normalizedLegacyEntries) {
-    return {
-      entries,
-      message:
-        "Format data lama di browser tidak valid. Data tersebut belum dihapus.",
-    };
-  }
-
-  for (const entry of [...normalizedLegacyEntries].reverse()) {
-    try {
-      const importedEntry = await saveEntry(
-        entry,
-        undefined,
-        onUnauthorized,
-      );
-      entries = [
-        importedEntry,
-        ...entries.filter((current) => current.id !== importedEntry.id),
-      ];
-    } catch (error) {
-      if (error instanceof UnauthorizedError) throw error;
-      return {
-        entries,
-        message: `Pemindahan data browser belum selesai: ${getErrorMessage(error, "terjadi kesalahan")}. Data lama tetap tersimpan di browser.`,
-      };
-    }
-  }
-
-  entries = await fetchEntries(onUnauthorized);
-  try {
-    window.localStorage.removeItem(LEGACY_STORAGE_KEY);
-  } catch {
-    return {
-      entries,
-      message:
-        "Data sudah tersimpan di Firestore, tetapi salinan lama di browser tidak dapat dihapus.",
-    };
-  }
-
-  return {
-    entries,
-    message:
-      normalizedLegacyEntries.length > 0
-        ? `${normalizedLegacyEntries.length} data lama berhasil dipindahkan ke Firestore.`
-        : "",
-  };
-}
-
 export default function Home() {
   const router = useRouter();
   const entryFormDialogRef = useRef<HTMLDialogElement>(null);
@@ -224,10 +110,9 @@ export default function Home() {
 
     async function initialize() {
       try {
-        const result = await loadEntries(() => router.replace("/login"));
+        const result = await fetchEntries(() => router.replace("/login"));
         if (!active) return;
-        setEntries(result.entries);
-        setPageMessage(result.message);
+        setEntries(result);
         setDatabaseStatus("connected");
       } catch (error) {
         if (!active || error instanceof UnauthorizedError) return;
