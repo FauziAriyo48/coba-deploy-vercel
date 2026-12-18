@@ -8,6 +8,7 @@ import { getApiError, getErrorMessage, readJsonSafely } from "@/lib/api-client";
 const navigationItems = [
   { href: "/", label: "Dashboard", icon: "▤" },
   { href: "/nilai", label: "Daftar Nilai", icon: "✎" },
+  { href: "/rute", label: "Peta Rute", icon: "⌖" },
 ];
 
 type AdminShellProps = {

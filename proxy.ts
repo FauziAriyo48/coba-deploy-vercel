@@ -1,8 +1,19 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { ADMIN_SESSION_COOKIE } from "@/lib/session-constants";
 
+const PUBLIC_ROUTES = ["/rute"];
+
 export function proxy(request: NextRequest) {
-  const isLoginPage = request.nextUrl.pathname === "/login";
+  const { pathname } = request.nextUrl;
+  if (
+    PUBLIC_ROUTES.some(
+      (route) => pathname === route || pathname.startsWith(`${route}/`),
+    )
+  ) {
+    return NextResponse.next();
+  }
+
+  const isLoginPage = pathname === "/login";
   const isAuthenticated = Boolean(
     request.cookies.get(ADMIN_SESSION_COOKIE)?.value,
   );
