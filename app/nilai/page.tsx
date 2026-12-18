@@ -3,6 +3,28 @@
 import { type FormEvent, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { AdminShell } from "@/components/admin-shell";
+import { Alert, AlertDescription } from "@/components/ui/alert";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Progress } from "@/components/ui/progress";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
 import {
   getApiError,
   getErrorMessage,
@@ -103,7 +125,6 @@ async function deleteGrade(
 
 export default function GradesPage() {
   const router = useRouter();
-  const dialogRef = useRef<HTMLDialogElement>(null);
   const nisInputRef = useRef<HTMLInputElement>(null);
 
   const [grades, setGrades] = useState<StudentGrade[]>([]);
@@ -150,17 +171,6 @@ export default function GradesPage() {
     };
   }, [router]);
 
-  useEffect(() => {
-    const dialog = dialogRef.current;
-    if (!dialog) return;
-
-    if (isFormOpen && !dialog.open) {
-      dialog.showModal();
-      nisInputRef.current?.focus();
-    } else if (!isFormOpen && dialog.open) {
-      dialog.close();
-    }
-  }, [isFormOpen]);
 
   const filteredGrades = grades.filter((grade) => {
     const search = searchTerm.trim().toLocaleLowerCase("id-ID");
@@ -313,49 +323,36 @@ export default function GradesPage() {
                 Kelola NIS dan nilai 7 mata pelajaran untuk setiap siswa.
               </p>
             </div>
-            <button
-              type="button"
-              onClick={() => openForm()}
-              className="inline-flex items-center gap-2 rounded-lg bg-blue-600 px-4 py-2.5 text-sm font-medium text-white transition hover:bg-blue-700 focus-visible:outline-4 focus-visible:outline-offset-2 focus-visible:outline-blue-300"
-            >
+            <Button type="button" onClick={() => openForm()}>
               <span aria-hidden="true">＋</span>
               Tambah nilai
-            </button>
+            </Button>
           </div>
         </section>
 
         {pageMessage && (
-          <p
-            role={databaseStatus === "error" ? "alert" : "status"}
-            className={`rounded-lg border px-4 py-3 text-sm ${
-              databaseStatus === "error"
-                ? "border-red-200 bg-red-50 text-red-800"
-                : "border-blue-200 bg-blue-50 text-blue-800"
-            }`}
-          >
-            {pageMessage}
-          </p>
+          <Alert variant={databaseStatus === "error" ? "destructive" : "default"}>
+            <AlertDescription>{pageMessage}</AlertDescription>
+          </Alert>
         )}
 
         <section
           aria-label="Ringkasan nilai"
           className="grid gap-4 sm:grid-cols-3"
         >
-          <div className="rounded-lg border border-slate-200 bg-white p-5 shadow-sm">
-            <p className="text-sm text-slate-500">Total siswa</p>
-            <p className="mt-2 text-3xl font-semibold tabular-nums text-slate-900">
-              {grades.length}
-            </p>
-          </div>
-          <div className="rounded-lg border border-slate-200 bg-white p-5 shadow-sm">
-            <p className="text-sm text-slate-500">Rata-rata keseluruhan</p>
-            <p className="mt-2 text-3xl font-semibold tabular-nums text-slate-900">
+          <Card><CardContent className="pt-5">
+            <p className="text-sm text-muted-foreground">Total siswa</p>
+            <p className="mt-2 text-3xl font-semibold tabular-nums">{grades.length}</p>
+          </CardContent></Card>
+          <Card><CardContent className="pt-5">
+            <p className="text-sm text-muted-foreground">Rata-rata keseluruhan</p>
+            <p className="mt-2 text-3xl font-semibold tabular-nums">
               {grades.length > 0 ? overallAverage.toFixed(1) : "—"}
             </p>
-          </div>
-          <div className="rounded-lg border border-slate-200 bg-white p-5 shadow-sm">
-            <p className="text-sm text-slate-500">Status Firestore</p>
-            <p className="mt-2 flex items-center gap-2 font-medium text-slate-900">
+          </CardContent></Card>
+          <Card><CardContent className="pt-5">
+            <p className="text-sm text-muted-foreground">Status Firestore</p>
+            <p className="mt-2 flex items-center gap-2 font-medium">
               <span
                 aria-hidden="true"
                 className={`size-2 rounded-full ${
@@ -372,7 +369,7 @@ export default function GradesPage() {
                   ? "Tidak terhubung"
                   : "Memeriksa..."}
             </p>
-          </div>
+          </CardContent></Card>
         </section>
 
         <section
@@ -409,12 +406,7 @@ export default function GradesPage() {
                       {grades.length > 0 ? subject.average.toFixed(1) : "—"}
                     </span>
                   </div>
-                  <div className="h-2 w-full overflow-hidden rounded-full bg-slate-200">
-                    <div
-                      className="h-full rounded-full bg-gradient-to-r from-amber-500 to-blue-600 transition-all duration-300"
-                      style={{ width: `${percentage}%` }}
-                    />
-                  </div>
+                  <Progress value={percentage} />
                 </div>
               );
             })}
@@ -436,170 +428,116 @@ export default function GradesPage() {
             </div>
             <label className="w-full sm:w-64">
               <span className="sr-only">Cari NIS atau nama siswa</span>
-              <input
+              <Input
                 type="search"
                 value={searchTerm}
                 onChange={(event) => setSearchTerm(event.currentTarget.value)}
                 placeholder="Cari NIS atau nama siswa..."
-                className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm outline-none transition placeholder:text-slate-400 focus:border-blue-500 focus:ring-3 focus:ring-blue-100"
               />
             </label>
           </div>
 
           <div className="overflow-x-auto">
-            <table className="w-full min-w-[980px] border-collapse text-left text-sm">
-              <thead className="bg-slate-50 text-xs uppercase tracking-wide text-slate-500">
-                <tr>
-                  <th className="px-4 py-3 font-medium">NIS</th>
-                  <th className="px-4 py-3 font-medium">Nama Siswa</th>
+            <Table className="min-w-[980px]">
+              <TableHeader>
+                <TableRow>
+                  <TableHead>NIS</TableHead>
+                  <TableHead>Nama Siswa</TableHead>
                   {GRADE_SUBJECTS.map((subject) => (
-                    <th
-                      key={subject.key}
-                      title={subject.label}
-                      className="px-3 py-3 text-center font-medium"
-                    >
+                    <TableHead key={subject.key} title={subject.label} className="text-center">
                       {subject.shortLabel}
-                    </th>
+                    </TableHead>
                   ))}
-                  <th className="px-4 py-3 text-center font-medium">
-                    Rata-rata
-                  </th>
-                  <th className="px-4 py-3 text-right font-medium">Aksi</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-200">
+                  <TableHead className="text-center">Rata-rata</TableHead>
+                  <TableHead className="text-right">Aksi</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
                 {isLoading ? (
-                  <tr>
-                    <td
-                      colSpan={GRADE_SUBJECTS.length + 4}
-                      className="px-5 py-10 text-center text-slate-500"
-                    >
+                  <TableRow>
+                    <TableCell colSpan={GRADE_SUBJECTS.length + 4} className="py-10 text-center text-muted-foreground">
                       Memuat daftar nilai...
-                    </td>
-                  </tr>
+                    </TableCell>
+                  </TableRow>
                 ) : filteredGrades.length === 0 ? (
-                  <tr>
-                    <td
-                      colSpan={GRADE_SUBJECTS.length + 4}
-                      className="px-5 py-10 text-center text-slate-500"
-                    >
+                  <TableRow>
+                    <TableCell colSpan={GRADE_SUBJECTS.length + 4} className="py-10 text-center text-muted-foreground">
                       {grades.length === 0
                         ? "Belum ada data nilai. Tambahkan nilai siswa menggunakan tombol Tambah nilai."
                         : "Data NIS atau nama siswa yang dicari tidak ditemukan."}
-                    </td>
-                  </tr>
+                    </TableCell>
+                  </TableRow>
                 ) : (
                   filteredGrades.map((grade) => {
                     const average = calculateAverageScore(grade.scores);
                     return (
-                      <tr key={grade.id} className="hover:bg-slate-50">
-                        <td className="px-4 py-4 font-mono text-xs font-semibold tabular-nums text-slate-700">
+                      <TableRow key={grade.id}>
+                        <TableCell className="font-mono text-xs font-semibold tabular-nums">
                           {grade.nis}
-                        </td>
-                        <td className="max-w-48 px-4 py-4 font-medium text-slate-900">
+                        </TableCell>
+                        <TableCell className="max-w-48 font-medium">
                           <span className="block truncate">
                             {grade.studentName}
                           </span>
-                        </td>
+                        </TableCell>
                         {GRADE_SUBJECTS.map((subject) => (
-                          <td
-                            key={subject.key}
-                            className="px-3 py-4 text-center tabular-nums text-slate-700"
-                          >
+                          <TableCell key={subject.key} className="text-center tabular-nums">
                             {formatScore(grade.scores[subject.key])}
-                          </td>
+                          </TableCell>
                         ))}
-                        <td className="px-4 py-4 text-center">
-                          <span
-                            className={`inline-flex rounded-full border px-2.5 py-0.5 text-xs font-semibold tabular-nums ${getAverageTone(
-                              average,
-                            )}`}
-                          >
+                        <TableCell className="text-center">
+                          <Badge variant="outline" className={getAverageTone(average)}>
                             {average.toFixed(1)}
-                          </span>
-                        </td>
-                        <td className="px-4 py-4">
+                          </Badge>
+                        </TableCell>
+                        <TableCell>
                           <div className="flex justify-end gap-3">
-                            <button
-                              type="button"
-                              onClick={() => openForm(grade)}
-                              className="font-medium text-blue-700 hover:text-blue-900"
-                            >
+                            <Button type="button" variant="link" onClick={() => openForm(grade)}>
                               Ubah
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => handleDelete(grade)}
-                              className="font-medium text-red-600 hover:text-red-800"
-                            >
+                            </Button>
+                            <Button type="button" variant="destructive" size="sm" onClick={() => handleDelete(grade)}>
                               Hapus
-                            </button>
+                            </Button>
                           </div>
-                        </td>
-                      </tr>
+                        </TableCell>
+                      </TableRow>
                     );
                   })
                 )}
-              </tbody>
-            </table>
+              </TableBody>
+            </Table>
           </div>
         </section>
       </div>
 
-      <dialog
-        ref={dialogRef}
-        aria-labelledby="grade-form-title"
-        aria-describedby="grade-form-description"
-        onClose={() => {
-          setIsFormOpen(false);
-          clearForm();
+      <Dialog
+        open={isFormOpen}
+        onOpenChange={(open) => {
+          setIsFormOpen(open);
+          if (!open) clearForm();
         }}
-        onClick={(event) => {
-          if (event.target === event.currentTarget) {
-            setIsFormOpen(false);
-          }
-        }}
-        className="m-auto max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] max-w-2xl overflow-y-auto rounded-2xl border border-slate-200 bg-white p-0 text-slate-800 shadow-2xl"
       >
-        <div className="flex items-start justify-between gap-4 border-b border-slate-200 px-6 py-5">
-          <div>
-            <h2
-              id="grade-form-title"
-              className="text-lg font-semibold text-slate-900"
-            >
+        <DialogContent className="max-h-[calc(100dvh-2rem)] overflow-y-auto sm:max-w-2xl">
+          <DialogHeader>
+            <DialogTitle>
               {editingId ? "Ubah nilai siswa" : "Tambah nilai siswa"}
-            </h2>
-            <p
-              id="grade-form-description"
-              className="mt-1 text-sm text-slate-500"
-            >
+            </DialogTitle>
+            <DialogDescription>
               Isi NIS, nama siswa, dan nilai 0–100 untuk 7 mata pelajaran.
-            </p>
-          </div>
-          <button
-            type="button"
-            onClick={() => setIsFormOpen(false)}
-            aria-label="Tutup formulir nilai"
-            className="flex size-9 shrink-0 items-center justify-center rounded-lg text-xl text-slate-500 transition hover:bg-slate-100 hover:text-slate-800 focus-visible:outline-4 focus-visible:outline-offset-2 focus-visible:outline-blue-300"
-          >
-            ×
-          </button>
-        </div>
+            </DialogDescription>
+          </DialogHeader>
 
-        <form className="space-y-5 p-6" onSubmit={handleSubmit}>
+        <form className="space-y-5" onSubmit={handleSubmit}>
           <fieldset
             disabled={isLoading || isSaving}
             className="space-y-5 disabled:opacity-70"
           >
             <div className="grid gap-4 sm:grid-cols-2">
-              <div>
-                <label
-                  className="mb-1.5 block text-sm font-medium text-slate-700"
-                  htmlFor="nis"
-                >
-                  NIS <span className="text-red-600">*</span>
-                </label>
-                <input
+              <div className="space-y-1.5">
+                <Label htmlFor="nis">
+                  NIS <span className="text-destructive">*</span>
+                </Label>
+                <Input
                   ref={nisInputRef}
                   id="nis"
                   value={nis}
@@ -607,18 +545,14 @@ export default function GradesPage() {
                   maxLength={30}
                   required
                   placeholder="Contoh: 2026001"
-                  className="w-full rounded-lg border border-slate-300 px-3 py-2.5 text-sm outline-none transition placeholder:text-slate-400 focus:border-blue-500 focus:ring-3 focus:ring-blue-100"
                 />
               </div>
 
-              <div>
-                <label
-                  className="mb-1.5 block text-sm font-medium text-slate-700"
-                  htmlFor="studentName"
-                >
-                  Nama Siswa <span className="text-red-600">*</span>
-                </label>
-                <input
+              <div className="space-y-1.5">
+                <Label htmlFor="studentName">
+                  Nama Siswa <span className="text-destructive">*</span>
+                </Label>
+                <Input
                   id="studentName"
                   value={studentName}
                   onChange={(event) =>
@@ -627,7 +561,6 @@ export default function GradesPage() {
                   maxLength={100}
                   required
                   placeholder="Masukkan nama lengkap siswa"
-                  className="w-full rounded-lg border border-slate-300 px-3 py-2.5 text-sm outline-none transition placeholder:text-slate-400 focus:border-blue-500 focus:ring-3 focus:ring-blue-100"
                 />
               </div>
             </div>
@@ -646,14 +579,11 @@ export default function GradesPage() {
 
               <div className="grid gap-3 sm:grid-cols-2">
                 {GRADE_SUBJECTS.map((subject) => (
-                  <div key={subject.key}>
-                    <label
-                      className="mb-1.5 block text-sm font-medium text-slate-700"
-                      htmlFor={`score-${subject.key}`}
-                    >
-                      {subject.label} <span className="text-red-600">*</span>
-                    </label>
-                    <input
+                  <div key={subject.key} className="space-y-1.5">
+                    <Label htmlFor={`score-${subject.key}`}>
+                      {subject.label} <span className="text-destructive">*</span>
+                    </Label>
+                    <Input
                       id={`score-${subject.key}`}
                       type="number"
                       min={0}
@@ -669,7 +599,6 @@ export default function GradesPage() {
                         }));
                       }}
                       placeholder="0 - 100"
-                      className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm tabular-nums outline-none transition placeholder:text-slate-400 focus:border-blue-500 focus:ring-3 focus:ring-blue-100"
                     />
                   </div>
                 ))}
@@ -678,33 +607,33 @@ export default function GradesPage() {
           </fieldset>
 
           {formError && (
-            <p role="alert" className="text-sm text-red-600">
-              {formError}
-            </p>
+            <Alert variant="destructive">
+              <AlertDescription>{formError}</AlertDescription>
+            </Alert>
           )}
 
-          <div className="flex flex-col-reverse gap-2 border-t border-slate-100 pt-4 sm:flex-row sm:justify-end">
-            <button
+          <div className="flex flex-col-reverse gap-2 border-t pt-4 sm:flex-row sm:justify-end">
+            <Button
               type="button"
+              variant="outline"
               onClick={() => setIsFormOpen(false)}
-              className="rounded-lg border border-slate-300 px-4 py-2.5 text-sm font-medium text-slate-700 transition hover:bg-slate-50 focus-visible:outline-4 focus-visible:outline-offset-2 focus-visible:outline-blue-300"
             >
               Batal
-            </button>
-            <button
+            </Button>
+            <Button
               type="submit"
               disabled={isSaving || isLoading}
-              className="rounded-lg bg-blue-600 px-4 py-2.5 text-sm font-medium text-white transition hover:bg-blue-700 focus-visible:outline-4 focus-visible:outline-offset-2 focus-visible:outline-blue-300 disabled:cursor-wait disabled:opacity-60"
             >
               {isSaving
                 ? "Menyimpan..."
                 : editingId
                   ? "Simpan perubahan"
                   : "Simpan nilai"}
-            </button>
+            </Button>
           </div>
         </form>
-      </dialog>
+        </DialogContent>
+      </Dialog>
     </AdminShell>
   );
 }

@@ -5,6 +5,17 @@ import { useRouter } from "next/navigation";
 import { signInWithEmailAndPassword, signOut } from "firebase/auth";
 import { getApiError, readJsonSafely } from "@/lib/api-client";
 import { getFirebaseClientAuth } from "@/lib/firebase-client";
+import { Alert, AlertDescription } from "@/components/ui/alert";
+import { Button } from "@/components/ui/button";
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 
 export default function LoginPage() {
   const router = useRouter();
@@ -58,78 +69,64 @@ export default function LoginPage() {
   }
 
   return (
-    <main className="flex min-h-screen items-center justify-center bg-slate-100 px-4 py-10 text-slate-800">
-      <section className="w-full max-w-md rounded-2xl border border-slate-200 bg-white p-6 shadow-sm sm:p-8">
-        <div className="mb-7">
+    <main className="flex min-h-screen items-center justify-center bg-slate-100 px-4 py-10">
+      <Card className="w-full max-w-md">
+        <CardHeader>
           <span className="inline-flex size-11 items-center justify-center rounded-xl bg-blue-600 font-bold text-white">
             PA
           </span>
-          <p className="mt-5 text-sm font-medium text-blue-700">Data Kita</p>
-          <h1 className="mt-1 text-2xl font-semibold text-slate-900">
+          <p className="text-sm font-medium text-blue-700">Data Kita</p>
+          <CardTitle className="text-2xl">
             Login administrator
-          </h1>
-          <p className="mt-2 text-sm text-slate-500">
+          </CardTitle>
+          <CardDescription>
             Masuk untuk mengelola data pendataan.
-          </p>
-        </div>
-
-        <form className="space-y-5" onSubmit={handleSubmit}>
-          <div>
-            <label
-              className="mb-1.5 block text-sm font-medium text-slate-700"
-              htmlFor="email"
-            >
+          </CardDescription>
+        </CardHeader>
+        <CardContent>
+          <form className="space-y-5" onSubmit={handleSubmit}>
+            <div className="space-y-1.5">
+              <Label htmlFor="email">
               Email
-            </label>
-            <input
-              id="email"
-              name="email"
-              type="email"
-              autoComplete="email"
-              autoFocus
-              required
-              maxLength={254}
-              value={email}
-              onChange={(event) => setEmail(event.currentTarget.value)}
-              className="w-full rounded-lg border border-slate-300 px-3 py-2.5 text-sm outline-none transition focus:border-blue-500 focus:ring-3 focus:ring-blue-100"
-            />
-          </div>
-
-          <div>
-            <label
-              className="mb-1.5 block text-sm font-medium text-slate-700"
-              htmlFor="password"
-            >
+              </Label>
+              <Input
+                id="email"
+                name="email"
+                type="email"
+                autoComplete="email"
+                autoFocus
+                required
+                maxLength={254}
+                value={email}
+                onChange={(event) => setEmail(event.currentTarget.value)}
+              />
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="password">
               Password
-            </label>
-            <input
-              id="password"
-              name="password"
-              type="password"
-              autoComplete="current-password"
-              required
-              maxLength={4096}
-              value={password}
-              onChange={(event) => setPassword(event.currentTarget.value)}
-              className="w-full rounded-lg border border-slate-300 px-3 py-2.5 text-sm outline-none transition focus:border-blue-500 focus:ring-3 focus:ring-blue-100"
-            />
-          </div>
-
-          {errorMessage && (
-            <p role="alert" className="text-sm text-red-700">
-              {errorMessage}
-            </p>
-          )}
-
-          <button
-            type="submit"
-            disabled={isSubmitting}
-            className="w-full rounded-lg bg-blue-600 px-4 py-2.5 text-sm font-medium text-white transition hover:bg-blue-700 focus-visible:outline-4 focus-visible:outline-offset-2 focus-visible:outline-blue-300 disabled:cursor-wait disabled:opacity-60"
-          >
-            {isSubmitting ? "Memeriksa..." : "Masuk"}
-          </button>
-        </form>
-      </section>
+              </Label>
+              <Input
+                id="password"
+                name="password"
+                type="password"
+                autoComplete="current-password"
+                required
+                maxLength={4096}
+                value={password}
+                onChange={(event) => setPassword(event.currentTarget.value)}
+              />
+            </div>
+            {errorMessage && (
+              <Alert variant="destructive">
+                <AlertDescription>{errorMessage}</AlertDescription>
+              </Alert>
+            )}
+            <Button type="submit" disabled={isSubmitting} className="w-full">
+              {isSubmitting ? "Memeriksa..." : "Masuk"}
+            </Button>
+          </form>
+        </CardContent>
+      </Card>
     </main>
   );
 }

@@ -3,6 +3,27 @@
 import { type FormEvent, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { AdminShell } from "@/components/admin-shell";
+import { Alert, AlertDescription } from "@/components/ui/alert";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
 import {
   getApiError,
   getErrorMessage,
@@ -81,7 +102,6 @@ async function deleteEntry(
 
 export default function Home() {
   const router = useRouter();
-  const entryFormDialogRef = useRef<HTMLDialogElement>(null);
   const nameInputRef = useRef<HTMLInputElement>(null);
   const [entries, setEntries] = useState<Entry[]>([]);
   const [isLoading, setIsLoading] = useState(true);
@@ -131,17 +151,6 @@ export default function Home() {
     };
   }, [router]);
 
-  useEffect(() => {
-    const dialog = entryFormDialogRef.current;
-    if (!dialog) return;
-
-    if (isEntryFormOpen && !dialog.open) {
-      dialog.showModal();
-      nameInputRef.current?.focus();
-    } else if (!isEntryFormOpen && dialog.open) {
-      dialog.close();
-    }
-  }, [isEntryFormOpen]);
 
   function clearForm() {
     setName("");
@@ -251,60 +260,53 @@ export default function Home() {
                     Cari, tambahkan, ubah, atau hapus data yang tersimpan.
                   </p>
                 </div>
-                <button
-                  type="button"
-                  onClick={() => openEntryForm()}
-                  className="inline-flex items-center gap-2 rounded-lg bg-blue-600 px-4 py-2.5 text-sm font-medium text-white transition hover:bg-blue-700 focus-visible:outline-4 focus-visible:outline-offset-2 focus-visible:outline-blue-300"
-                >
+                <Button type="button" onClick={() => openEntryForm()}>
                   <span aria-hidden="true">＋</span>
                   Tambah data
-                </button>
+                </Button>
               </div>
             </section>
 
             {pageMessage && (
-              <p
-                role={databaseStatus === "error" ? "alert" : "status"}
-                className={`rounded-lg border px-4 py-3 text-sm ${
-                  databaseStatus === "error"
-                    ? "border-red-200 bg-red-50 text-red-800"
-                    : "border-blue-200 bg-blue-50 text-blue-800"
-                }`}
-              >
-                {pageMessage}
-              </p>
+              <Alert variant={databaseStatus === "error" ? "destructive" : "default"}>
+                <AlertDescription>{pageMessage}</AlertDescription>
+              </Alert>
             )}
 
             <section
               aria-label="Ringkasan jumlah data"
               className="grid gap-4 sm:grid-cols-2"
             >
-              <div className="rounded-lg border border-slate-200 bg-white p-5 shadow-sm">
-                <p className="text-sm text-slate-500">Total data</p>
-                <p className="mt-2 text-3xl font-semibold tabular-nums text-slate-900">
-                  {entries.length}
-                </p>
-              </div>
-              <div className="rounded-lg border border-slate-200 bg-white p-5 shadow-sm">
-                <p className="text-sm text-slate-500">Status Firestore</p>
-                <p className="mt-2 flex items-center gap-2 font-medium text-slate-900">
-                  <span
-                    aria-hidden="true"
-                    className={`size-2 rounded-full ${
-                      databaseStatus === "connected"
-                        ? "bg-emerald-500"
-                        : databaseStatus === "error"
-                          ? "bg-red-500"
-                          : "bg-amber-500"
-                    }`}
-                  />
-                  {databaseStatus === "connected"
-                    ? "Terhubung"
-                    : databaseStatus === "error"
-                      ? "Tidak terhubung"
-                      : "Memeriksa..."}
-                </p>
-              </div>
+              <Card>
+                <CardContent className="pt-5">
+                  <p className="text-sm text-muted-foreground">Total data</p>
+                  <p className="mt-2 text-3xl font-semibold tabular-nums">
+                    {entries.length}
+                  </p>
+                </CardContent>
+              </Card>
+              <Card>
+                <CardContent className="pt-5">
+                  <p className="text-sm text-muted-foreground">Status Firestore</p>
+                  <p className="mt-2 flex items-center gap-2 font-medium">
+                    <span
+                      aria-hidden="true"
+                      className={`size-2 rounded-full ${
+                        databaseStatus === "connected"
+                          ? "bg-emerald-500"
+                          : databaseStatus === "error"
+                            ? "bg-red-500"
+                            : "bg-amber-500"
+                      }`}
+                    />
+                    {databaseStatus === "connected"
+                      ? "Terhubung"
+                      : databaseStatus === "error"
+                        ? "Tidak terhubung"
+                        : "Memeriksa..."}
+                  </p>
+                </CardContent>
+              </Card>
             </section>
 
             <div>
@@ -323,148 +325,107 @@ export default function Home() {
                   </div>
                   <label className="w-full sm:w-64">
                     <span className="sr-only">Cari data</span>
-                    <input
+                    <Input
                       type="search"
                       value={searchTerm}
                       onChange={(event) =>
                         setSearchTerm(event.currentTarget.value)
                       }
                       placeholder="Cari nama, email, catatan..."
-                      className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm outline-none transition placeholder:text-slate-400 focus:border-blue-500 focus:ring-3 focus:ring-blue-100"
                     />
                   </label>
                 </div>
 
                 <div className="overflow-x-auto">
-                  <table className="w-full min-w-160 border-collapse text-left text-sm">
-                    <thead className="bg-slate-50 text-xs uppercase tracking-wide text-slate-500">
-                      <tr>
-                        <th className="px-5 py-3 font-medium">Nama</th>
-                        <th className="px-5 py-3 font-medium">Email</th>
-                        <th className="px-5 py-3 font-medium">Catatan</th>
-                        <th className="px-5 py-3 text-right font-medium">
-                          Aksi
-                        </th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-slate-200">
+                  <Table className="min-w-160">
+                    <TableHeader>
+                      <TableRow>
+                        <TableHead>Nama</TableHead>
+                        <TableHead>Email</TableHead>
+                        <TableHead>Catatan</TableHead>
+                        <TableHead className="text-right">Aksi</TableHead>
+                      </TableRow>
+                    </TableHeader>
+                    <TableBody>
                       {isLoading ? (
-                        <tr>
-                          <td
-                            colSpan={4}
-                            className="px-5 py-10 text-center text-slate-500"
-                          >
+                        <TableRow>
+                          <TableCell colSpan={4} className="py-10 text-center text-muted-foreground">
                             Memuat data...
-                          </td>
-                        </tr>
+                          </TableCell>
+                        </TableRow>
                       ) : filteredEntries.length === 0 ? (
-                        <tr>
-                          <td
-                            colSpan={4}
-                            className="px-5 py-10 text-center text-slate-500"
-                          >
+                        <TableRow>
+                          <TableCell colSpan={4} className="py-10 text-center text-muted-foreground">
                             {entries.length === 0
                               ? "Belum ada data. Tambahkan data menggunakan formulir."
                               : "Data yang dicari tidak ditemukan."}
-                          </td>
-                        </tr>
+                          </TableCell>
+                        </TableRow>
                       ) : (
                         filteredEntries.map((entry) => (
-                          <tr key={entry.id} className="hover:bg-slate-50">
-                            <td className="max-w-48 px-5 py-4 font-medium text-slate-900">
+                          <TableRow key={entry.id}>
+                            <TableCell className="max-w-48 font-medium">
                               <span className="block truncate">{entry.name}</span>
-                            </td>
-                            <td className="max-w-56 px-5 py-4 text-slate-600">
+                            </TableCell>
+                            <TableCell className="max-w-56">
                               <span className="block truncate">
                                 {entry.email}
                               </span>
-                            </td>
-                            <td className="max-w-64 px-5 py-4 text-slate-500">
+                            </TableCell>
+                            <TableCell className="max-w-64 text-muted-foreground">
                               <span className="block truncate">
                                 {entry.notes || "—"}
                               </span>
-                            </td>
-                            <td className="px-5 py-4">
+                            </TableCell>
+                            <TableCell>
                               <div className="flex justify-end gap-3">
-                                <button
-                                  type="button"
-                                  onClick={() => handleEdit(entry)}
-                                  className="font-medium text-blue-700 hover:text-blue-900"
-                                >
+                                <Button type="button" variant="link" onClick={() => handleEdit(entry)}>
                                   Ubah
-                                </button>
-                                <button
-                                  type="button"
-                                  onClick={() => handleDelete(entry)}
-                                  className="font-medium text-red-600 hover:text-red-800"
-                                >
+                                </Button>
+                                <Button type="button" variant="destructive" size="sm" onClick={() => handleDelete(entry)}>
                                   Hapus
-                                </button>
+                                </Button>
                               </div>
-                            </td>
-                          </tr>
+                            </TableCell>
+                          </TableRow>
                         ))
                       )}
-                    </tbody>
-                  </table>
+                    </TableBody>
+                  </Table>
                 </div>
               </section>
             </div>
           </div>
 
-      <dialog
-        ref={entryFormDialogRef}
-        aria-labelledby="entry-form-title"
-        aria-describedby="entry-form-description"
-        onClose={() => {
-          setIsEntryFormOpen(false);
-          clearForm();
-        }}
-        onClick={(event) => {
-          if (event.target === event.currentTarget) {
-            setIsEntryFormOpen(false);
+      <Dialog
+        open={isEntryFormOpen}
+        onOpenChange={(open) => {
+          setIsEntryFormOpen(open);
+          if (!open) {
+            clearForm();
           }
         }}
-        className="m-auto max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] max-w-xl overflow-y-auto rounded-2xl border border-slate-200 bg-white p-0 text-slate-800 shadow-2xl"
       >
-        <div className="flex items-start justify-between gap-4 border-b border-slate-200 px-6 py-5">
-          <div>
-            <h2
-              id="entry-form-title"
-              className="text-lg font-semibold text-slate-900"
-            >
+        <DialogContent className="max-h-[calc(100dvh-2rem)] overflow-y-auto sm:max-w-xl">
+          <DialogHeader>
+            <DialogTitle>
               {editingId ? "Ubah data" : "Tambah data"}
-            </h2>
-            <p
-              id="entry-form-description"
-              className="mt-1 text-sm text-slate-500"
-            >
+            </DialogTitle>
+            <DialogDescription>
               Lengkapi informasi nama dan email. Kolom bertanda * wajib diisi.
-            </p>
-          </div>
-          <button
-            type="button"
-            onClick={() => setIsEntryFormOpen(false)}
-            aria-label="Tutup formulir"
-            className="flex size-9 shrink-0 items-center justify-center rounded-lg text-xl text-slate-500 transition hover:bg-slate-100 hover:text-slate-800 focus-visible:outline-4 focus-visible:outline-offset-2 focus-visible:outline-blue-300"
-          >
-            ×
-          </button>
-        </div>
+            </DialogDescription>
+          </DialogHeader>
 
-        <form className="space-y-4 p-6" onSubmit={handleSubmit}>
+        <form className="space-y-4" onSubmit={handleSubmit}>
           <fieldset
             disabled={isLoading || isSaving}
             className="space-y-4 disabled:opacity-70"
           >
-            <div>
-              <label
-                className="mb-1.5 block text-sm font-medium text-slate-700"
-                htmlFor="name"
-              >
-                Nama <span className="text-red-600">*</span>
-              </label>
-              <input
+            <div className="space-y-1.5">
+              <Label htmlFor="name">
+                Nama <span className="text-destructive">*</span>
+              </Label>
+              <Input
                 ref={nameInputRef}
                 id="name"
                 autoComplete="name"
@@ -474,18 +435,14 @@ export default function Home() {
                 maxLength={100}
                 required
                 placeholder="Masukkan nama"
-                className="w-full rounded-lg border border-slate-300 px-3 py-2.5 text-sm outline-none transition placeholder:text-slate-400 focus:border-blue-500 focus:ring-3 focus:ring-blue-100"
               />
             </div>
 
-            <div>
-              <label
-                className="mb-1.5 block text-sm font-medium text-slate-700"
-                htmlFor="email"
-              >
-                Email <span className="text-red-600">*</span>
-              </label>
-              <input
+            <div className="space-y-1.5">
+              <Label htmlFor="email">
+                Email <span className="text-destructive">*</span>
+              </Label>
+              <Input
                 id="email"
                 type="email"
                 autoComplete="email"
@@ -494,57 +451,47 @@ export default function Home() {
                 maxLength={120}
                 required
                 placeholder="Masukkan email"
-                className="w-full rounded-lg border border-slate-300 px-3 py-2.5 text-sm outline-none transition placeholder:text-slate-400 focus:border-blue-500 focus:ring-3 focus:ring-blue-100"
               />
             </div>
 
-            <div>
-              <label
-                className="mb-1.5 block text-sm font-medium text-slate-700"
-                htmlFor="notes"
-              >
-                Catatan
-              </label>
-              <textarea
+            <div className="space-y-1.5">
+              <Label htmlFor="notes">Catatan</Label>
+              <Textarea
                 id="notes"
                 value={notes}
                 onChange={(event) => setNotes(event.currentTarget.value)}
                 maxLength={500}
                 rows={4}
                 placeholder="Catatan tambahan (opsional)"
-                className="w-full resize-y rounded-lg border border-slate-300 px-3 py-2.5 text-sm outline-none transition placeholder:text-slate-400 focus:border-blue-500 focus:ring-3 focus:ring-blue-100"
               />
             </div>
           </fieldset>
 
           {formError && (
-            <p role="alert" className="text-sm text-red-600">
-              {formError}
-            </p>
+            <Alert variant="destructive">
+              <AlertDescription>{formError}</AlertDescription>
+            </Alert>
           )}
 
-          <div className="flex flex-col-reverse gap-2 border-t border-slate-100 pt-4 sm:flex-row sm:justify-end">
-            <button
+          <div className="flex flex-col-reverse gap-2 border-t pt-4 sm:flex-row sm:justify-end">
+            <Button
               type="button"
+              variant="outline"
               onClick={() => setIsEntryFormOpen(false)}
-              className="rounded-lg border border-slate-300 px-4 py-2.5 text-sm font-medium text-slate-700 transition hover:bg-slate-50 focus-visible:outline-4 focus-visible:outline-offset-2 focus-visible:outline-blue-300"
             >
               Batal
-            </button>
-            <button
-              type="submit"
-              disabled={isSaving || isLoading}
-              className="rounded-lg bg-blue-600 px-4 py-2.5 text-sm font-medium text-white transition hover:bg-blue-700 focus-visible:outline-4 focus-visible:outline-offset-2 focus-visible:outline-blue-300 disabled:cursor-wait disabled:opacity-60"
-            >
+            </Button>
+            <Button type="submit" disabled={isSaving || isLoading}>
               {isSaving
                 ? "Menyimpan..."
                 : editingId
                   ? "Simpan perubahan"
                   : "Simpan data"}
-            </button>
+            </Button>
           </div>
         </form>
-      </dialog>
+        </DialogContent>
+      </Dialog>
     </AdminShell>
   );
 }

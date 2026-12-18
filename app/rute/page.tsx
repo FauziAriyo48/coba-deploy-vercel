@@ -11,6 +11,11 @@ import {
   formatDuration,
 } from "@/lib/route-utils";
 import type { GeocodeResult, GeoPoint, RouteOption } from "@/types/route";
+import { Alert, AlertDescription } from "@/components/ui/alert";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 
 const RouteMap = dynamic(
   () => import("@/components/route-map").then((mod) => mod.RouteMap),
@@ -336,101 +341,92 @@ export default function RoutePlannerPage() {
           </div>
 
           <div className="flex items-center gap-2">
-            <button
+            <Button
               type="button"
+              variant="outline"
+              size="sm"
               onClick={handleLoadSample}
-              className="rounded-lg border border-slate-300 px-3 py-1.5 text-xs font-medium text-slate-700 transition hover:bg-slate-50"
             >
               Contoh rute
-            </button>
-            <Link
-              href="/"
-              className="rounded-lg bg-slate-900 px-3 py-1.5 text-xs font-medium text-white transition hover:bg-slate-800"
-            >
-              Panel Admin
-            </Link>
+            </Button>
+            <Button asChild size="sm" className="bg-slate-900 text-white">
+              <Link href="/">Panel Admin</Link>
+            </Button>
           </div>
         </div>
       </header>
 
       <main className="mx-auto max-w-7xl p-4 sm:p-6">
-        <div className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-xs text-amber-900 sm:text-sm">
-          <p>
+        <Alert className="mb-4 border-amber-200 bg-amber-50 text-amber-900">
+          <AlertDescription className="text-xs sm:text-sm">
             <strong>Mode Gratis (OpenStreetMap &amp; OSRM):</strong>{" "}
             menampilkan estimasi jarak dan pilihan rute dalam kondisi lalu
             lintas normal (data kemacetan real-time tidak tersedia tanpa API key
             berbayar).
-          </p>
+          </AlertDescription>
           {origin && destination && (
-            <a
+            <Button asChild variant="secondary" size="sm" className="mt-3 bg-amber-900 text-white hover:bg-amber-950">
+              <a
               href={buildGoogleMapsTrafficUrl(origin, destination)}
               target="_blank"
               rel="noopener noreferrer"
-              className="shrink-0 rounded-lg bg-amber-900 px-3 py-1.5 text-xs font-medium text-white transition hover:bg-amber-950"
-            >
-              Cek macet di Google Maps ↗
-            </a>
+              >
+                Cek macet di Google Maps ↗
+              </a>
+            </Button>
           )}
-        </div>
+        </Alert>
 
         <div className="grid gap-5 lg:grid-cols-[400px_1fr]">
-          <section
+          <Card
             aria-label="Pengaturan lokasi dan rute"
-            className="space-y-4 rounded-xl border border-slate-200 bg-white p-4 shadow-sm"
           >
+            <CardContent className="space-y-4 pt-4">
             <div>
               <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-slate-500">
                 Mode Klik di Peta
               </p>
               <div className="grid grid-cols-2 gap-2">
-                <button
+                <Button
                   type="button"
+                  variant={activePinTarget === "origin" ? "secondary" : "outline"}
+                  size="sm"
                   onClick={() => setActivePinTarget("origin")}
-                  className={`rounded-lg border px-3 py-2 text-xs font-medium transition ${
-                    activePinTarget === "origin"
-                      ? "border-emerald-600 bg-emerald-50 text-emerald-800"
-                      : "border-slate-200 text-slate-600 hover:bg-slate-50"
-                  }`}
                 >
                   ● Pilih Titik 1 (Asal)
-                </button>
-                <button
+                </Button>
+                <Button
                   type="button"
+                  variant={activePinTarget === "destination" ? "secondary" : "outline"}
+                  size="sm"
                   onClick={() => setActivePinTarget("destination")}
-                  className={`rounded-lg border px-3 py-2 text-xs font-medium transition ${
-                    activePinTarget === "destination"
-                      ? "border-rose-600 bg-rose-50 text-rose-800"
-                      : "border-slate-200 text-slate-600 hover:bg-slate-50"
-                  }`}
                 >
                   ● Pilih Titik 2 (Tujuan)
-                </button>
+                </Button>
               </div>
             </div>
 
             <div className="space-y-3 border-t border-slate-100 pt-3">
               <div>
                 <div className="mb-1 flex items-center justify-between gap-2">
-                  <label
-                    htmlFor="origin-search"
-                    className="text-xs font-semibold text-emerald-700"
-                  >
+                  <Label htmlFor="origin-search" className="text-xs text-emerald-700">
                     1. Tempat Asal
-                  </label>
-                  <button
+                  </Label>
+                  <Button
                     type="button"
+                    variant="link"
+                    size="sm"
                     onClick={handleUseMyLocation}
                     disabled={isLocating}
-                    className="text-xs font-medium text-blue-700 hover:text-blue-900 disabled:opacity-60"
                   >
                     {isLocating ? "Mencari GPS..." : "Pakai lokasi saya"}
-                  </button>
+                  </Button>
                 </div>
                 <form
                   onSubmit={(event) => handleSearchLocation("origin", event)}
                   className="flex gap-2"
                 >
-                  <input
+                  <Input
                     id="origin-search"
                     type="search"
                     value={originQuery}
@@ -438,15 +434,14 @@ export default function RoutePlannerPage() {
                       setOriginQuery(event.currentTarget.value)
                     }
                     placeholder="Cari alamat atau tempat asal..."
-                    className="min-w-0 flex-1 rounded-lg border border-slate-300 px-3 py-2 text-sm outline-none focus:border-blue-500 focus:ring-3 focus:ring-blue-100"
                   />
-                  <button
+                  <Button
                     type="submit"
+                    size="sm"
                     disabled={searchingTarget === "origin"}
-                    className="rounded-lg bg-slate-800 px-3 py-2 text-xs font-medium text-white transition hover:bg-slate-900 disabled:opacity-60"
                   >
                     {searchingTarget === "origin" ? "..." : "Cari"}
-                  </button>
+                  </Button>
                 </form>
                 {origin && (
                   <p className="mt-1 truncate text-xs text-slate-500">
@@ -476,19 +471,16 @@ export default function RoutePlannerPage() {
               </div>
 
               <div>
-                <label
-                  htmlFor="destination-search"
-                  className="mb-1 block text-xs font-semibold text-rose-700"
-                >
+                <Label htmlFor="destination-search" className="mb-1 block text-xs text-rose-700">
                   2. Tempat Tujuan
-                </label>
+                </Label>
                 <form
                   onSubmit={(event) =>
                     handleSearchLocation("destination", event)
                   }
                   className="flex gap-2"
                 >
-                  <input
+                  <Input
                     id="destination-search"
                     type="search"
                     value={destinationQuery}
@@ -496,15 +488,14 @@ export default function RoutePlannerPage() {
                       setDestinationQuery(event.currentTarget.value)
                     }
                     placeholder="Cari alamat atau tempat tujuan..."
-                    className="min-w-0 flex-1 rounded-lg border border-slate-300 px-3 py-2 text-sm outline-none focus:border-blue-500 focus:ring-3 focus:ring-blue-100"
                   />
-                  <button
+                  <Button
                     type="submit"
+                    size="sm"
                     disabled={searchingTarget === "destination"}
-                    className="rounded-lg bg-slate-800 px-3 py-2 text-xs font-medium text-white transition hover:bg-slate-900 disabled:opacity-60"
                   >
                     {searchingTarget === "destination" ? "..." : "Cari"}
-                  </button>
+                  </Button>
                 </form>
                 {destination && (
                   <p className="mt-1 truncate text-xs text-slate-500">
@@ -536,32 +527,32 @@ export default function RoutePlannerPage() {
               </div>
 
               <div className="flex gap-2 pt-1">
-                <button
+                <Button
                   type="button"
+                  variant="outline"
+                  size="sm"
+                  className="flex-1"
                   onClick={handleSwapPoints}
                   disabled={!origin && !destination}
-                  className="flex-1 rounded-lg border border-slate-300 px-3 py-2 text-xs font-medium text-slate-700 transition hover:bg-slate-50 disabled:opacity-50"
                 >
                   ⇅ Tukar Asal &amp; Tujuan
-                </button>
-                <button
+                </Button>
+                <Button
                   type="button"
+                  variant="outline"
+                  size="sm"
                   onClick={handleReset}
                   disabled={!origin && !destination && !errorMessage}
-                  className="rounded-lg border border-slate-300 px-3 py-2 text-xs font-medium text-slate-700 transition hover:bg-slate-50 disabled:opacity-50"
                 >
                   Reset
-                </button>
+                </Button>
               </div>
             </div>
 
             {errorMessage && (
-              <p
-                role="alert"
-                className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-800"
-              >
-                {errorMessage}
-              </p>
+              <Alert variant="destructive">
+                <AlertDescription className="text-xs">{errorMessage}</AlertDescription>
+              </Alert>
             )}
 
             <div className="border-t border-slate-100 pt-3">
@@ -676,7 +667,8 @@ export default function RoutePlannerPage() {
                 </div>
               )}
             </div>
-          </section>
+            </CardContent>
+          </Card>
 
           <section aria-label="Tampilan peta rute" className="min-w-0">
             <RouteMap

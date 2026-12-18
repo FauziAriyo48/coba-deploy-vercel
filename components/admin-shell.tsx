@@ -4,6 +4,13 @@ import { type ReactNode, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { getApiError, getErrorMessage, readJsonSafely } from "@/lib/api-client";
+import { Button } from "@/components/ui/button";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 
 const navigationItems = [
   { href: "/", label: "Dashboard", icon: "▤" },
@@ -78,16 +85,16 @@ export function AdminShell({
               );
             })}
             {primaryActionLabel && onPrimaryAction && (
-              <button
+              <Button
                 type="button"
                 onClick={onPrimaryAction}
-                className="mt-3 flex w-full items-center gap-3 rounded-lg bg-blue-600 px-3 py-2.5 text-left text-sm font-medium text-white transition hover:bg-blue-700 focus-visible:outline-4 focus-visible:outline-offset-2 focus-visible:outline-blue-300"
+                className="mt-3 w-full justify-start bg-blue-600 text-white hover:bg-blue-700"
               >
                 <span aria-hidden="true" className="w-5 text-center">
                   ＋
                 </span>
                 {primaryActionLabel}
-              </button>
+              </Button>
             )}
           </nav>
           <div className="mt-auto border-t border-slate-200 p-5">
@@ -113,17 +120,28 @@ export function AdminShell({
             </div>
             <div className="flex items-center gap-3 text-sm text-slate-600">
               <span className="hidden sm:block">Administrator</span>
-              <span className="flex size-9 items-center justify-center rounded-full bg-slate-200 text-xs font-semibold text-slate-700">
-                AD
-              </span>
-              <button
-                type="button"
-                onClick={handleLogout}
-                disabled={isLoggingOut}
-                className="rounded-lg border border-slate-300 px-3 py-2 text-sm font-medium text-slate-700 transition hover:bg-slate-50 disabled:cursor-wait disabled:opacity-60"
-              >
-                {isLoggingOut ? "Keluar..." : "Keluar"}
-              </button>
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="icon"
+                    className="rounded-full"
+                    aria-label="Menu akun administrator"
+                  >
+                    AD
+                  </Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end" className="w-44">
+                  <DropdownMenuItem
+                    variant="destructive"
+                    onSelect={handleLogout}
+                    disabled={isLoggingOut}
+                  >
+                    {isLoggingOut ? "Keluar..." : "Keluar"}
+                  </DropdownMenuItem>
+                </DropdownMenuContent>
+              </DropdownMenu>
             </div>
           </header>
           {logoutError && (
